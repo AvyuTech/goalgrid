@@ -1,0 +1,418 @@
+<!doctype html>
+<html lang="en" style="color-scheme:light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>GoalGrid</title>
+<meta name="theme-color" content="#F3EEE2">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="GoalGrid">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="apple-touch-icon" href="/icon-192.png">
+<link rel="icon" href="/icon.svg">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400..800&family=Hanken+Grotesk:wght@400..800&family=IBM+Plex+Mono:wght@500&display=swap">
+<style>
+:root{--bone:#F3EEE2;--chalk:#FCFAF4;--aged:#ECE5D4;--ink:#171512;--ink2:#45403A;--ink3:#5C564A;
+--khaki:#D8D0BF;--putty:#8C857A;--puttyd:#6E6656;--nimbu:#E4FF3F;--sindoor:#B02E00;--sarkari:#144CC7;--neem:#17683B;
+--disp:'Bricolage Grotesque','Arial Black',sans-serif;--ui:'Hanken Grotesk',-apple-system,sans-serif;--mono:'IBM Plex Mono',ui-monospace,Menlo,monospace}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{font-family:var(--ui);color:var(--ink);background:var(--bone);font-size:16px;line-height:1.5;-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent}
+#app{max-width:480px;margin:0 auto;min-height:100dvh;display:flex;flex-direction:column;position:relative;background:var(--bone)}
+@media(min-width:520px){#app{border-left:1.5px solid var(--ink);border-right:1.5px solid var(--ink)}}
+main{flex:1;padding:18px 18px 110px;display:flex;flex-direction:column;gap:14px}
+.caps{font-family:var(--mono);font-weight:500;font-size:11px;letter-spacing:2px;text-transform:uppercase}
+.mono{font-family:var(--mono);font-variant-numeric:tabular-nums;font-weight:500}
+.serial{font-family:var(--mono);font-size:10px;letter-spacing:1px;color:var(--puttyd);font-weight:500}
+.disp{font-family:var(--disp);font-weight:800}
+.sub{color:var(--ink3)}
+.folio{display:flex;justify-content:space-between;align-items:baseline;border-bottom:1.5px solid var(--ink);padding-bottom:8px}
+.folio .caps{font-size:10px;letter-spacing:1.8px}
+.key,.minikey{position:relative;display:block;width:calc(100% - 5px);background:var(--chalk);border:1px solid var(--ink);border-radius:0;
+font-family:var(--mono);font-weight:500;letter-spacing:2px;text-transform:uppercase;color:var(--ink);cursor:pointer;text-align:center;margin:0 5px 5px 0;
+transition:transform .12s ease-in-out;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:manipulation}
+.key{padding:18px 16px;font-size:13px;touch-action:none}
+.minikey{padding:13px 12px;font-size:11.5px}
+.key::before,.minikey::before{content:"";position:absolute;top:-1px;right:-6px;width:5px;height:calc(100% + 2px);background:var(--khaki);transform:skewY(45deg);transform-origin:0 0;transition:opacity .12s ease-in-out}
+.key::after,.minikey::after{content:"";position:absolute;left:-1px;bottom:-6px;width:calc(100% + 2px);height:5px;background:var(--putty);transform:skewX(45deg);transform-origin:0 0;transition:opacity .12s ease-in-out}
+.key:active,.key.held,.minikey:active{transform:translate(5px,5px)}
+.key:active::before,.key:active::after,.key.held::before,.key.held::after,.minikey:active::before,.minikey:active::after{opacity:0}
+.key.lime{background:var(--nimbu)}
+.key.inkface,.minikey.inkface{background:var(--ink);color:var(--chalk)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--sarkari);outline-offset:2px}
+.flatlink{display:inline-block;background:none;border:none;font-family:var(--ui);font-size:13.5px;color:var(--ink3);text-decoration:underline;text-underline-offset:3px;cursor:pointer;padding:6px 4px}
+.rows{border-top:1.5px solid var(--ink)}
+.mrow{display:flex;align-items:center;gap:9px;padding:11px 2px;border-bottom:1px solid var(--khaki);font-size:14px;text-align:left;width:100%;background:none;border-left:none;border-right:none;border-top:none;font-family:var(--ui);color:var(--ink);cursor:pointer}
+.mrow .who{font-weight:700}
+.mrow .what{color:var(--ink3);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;min-width:0}
+.mrow .why{margin-left:auto;font-family:var(--mono);font-size:10px;letter-spacing:.5px;white-space:nowrap;font-weight:500}
+.chit{display:inline-block;width:9px;height:9px;border:1.5px solid var(--puttyd);flex:none}
+.chit.f{border-color:currentColor;background:currentColor}
+.st-late{color:var(--sindoor)}.st-wait{color:var(--puttyd)}.st-owe{color:var(--sarkari)}.st-done{color:var(--neem)}
+.stamp{display:inline-block;font-family:var(--mono);font-weight:500;font-size:10px;letter-spacing:1.5px;text-transform:uppercase;border:1.5px solid currentColor;border-radius:2px;padding:3px 8px;transform:rotate(-2deg)}
+.totals{border-top:2px solid var(--ink);border-bottom:1px solid var(--ink);padding:7px 0;margin-top:4px;font-family:var(--mono);font-weight:500;font-size:10px;letter-spacing:1.2px;display:flex;justify-content:space-between}
+.ava{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:999px;border:1px solid var(--ink);background:var(--chalk);font-family:var(--mono);font-size:10px;font-weight:500;flex:none}
+.slip{background:var(--chalk);border:1px solid var(--ink);padding:16px}
+.slip.aged{background:var(--aged)}
+.leader{display:flex;align-items:baseline;gap:8px;font-size:14px;padding:7px 0}
+.leader .lbl{font-family:var(--mono);font-weight:500;font-size:10px;letter-spacing:1.6px;text-transform:uppercase;color:var(--puttyd);flex:none}
+.leader .dots{flex:1;border-bottom:1.5px dotted var(--putty);transform:translateY(-3px)}
+.leader .val{font-weight:700}
+.chk{display:flex;align-items:center;gap:10px;font-size:14px;padding:7px 0;width:100%;background:none;border:none;text-align:left;font-family:var(--ui);color:var(--ink);cursor:pointer}
+.box{width:17px;height:17px;border:1.5px solid var(--ink);flex:none;display:grid;place-items:center;background:var(--chalk)}
+.box.done{background:var(--ink)}
+.box svg{width:11px;height:11px;stroke:var(--chalk);stroke-width:2.5;fill:none}
+.ncellrow{position:relative;height:10px;flex:1;border-bottom:1.5px solid var(--ink)}
+.needlebox{border-top:1.5px solid var(--ink);border-bottom:1.5px solid var(--ink);padding:9px 0;display:flex;align-items:center;gap:12px}
+.scandot{position:absolute;bottom:2px;left:0;width:4px;height:4px;background:var(--ink);animation:scan 4s steps(30) infinite alternate}
+@keyframes scan{to{left:calc(100% - 4px)}}
+.sweepbar{position:absolute;bottom:2px;left:0;width:4px;height:8px;background:var(--ink);animation:sweep 1.1s steps(30) infinite}
+@keyframes sweep{to{left:calc(100% - 4px)}}
+.recdot{width:8px;height:8px;background:var(--sindoor);display:inline-block;animation:blinky 1s linear infinite}
+@keyframes blinky{0%,49.9%{opacity:1}50%,100%{opacity:.4}}
+.caret{display:inline-block;width:2px;height:16px;background:var(--ink);vertical-align:-2px;animation:blinkc 1s linear infinite}
+@keyframes blinkc{0%,49.9%{opacity:1}50%,100%{opacity:0}}
+.transcript{font-family:var(--disp);font-weight:700;font-size:18px;line-height:1.3}
+.ghosthint{font-size:13px;color:var(--puttyd);font-style:italic;text-align:center}
+.verdict{font-family:var(--disp);font-weight:800;font-size:20px;line-height:1.25;border-top:1.5px solid var(--ink);padding-top:10px}
+.bigname{font-family:var(--disp);font-weight:800;font-size:32px;line-height:1}
+nav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:480px;background:var(--chalk);border-top:1.5px solid var(--ink);display:flex;justify-content:space-around;padding:14px 8px calc(14px + env(safe-area-inset-bottom));z-index:20}
+@media(min-width:520px){nav{border-left:1.5px solid var(--ink);border-right:1.5px solid var(--ink)}}
+nav button{font-family:var(--mono);font-weight:500;font-size:10.5px;letter-spacing:1.8px;text-transform:uppercase;color:var(--puttyd);background:none;border:none;padding:2px 2px 5px;cursor:pointer}
+nav button.on{color:var(--ink);border-bottom:2px solid var(--ink)}
+.hidden{display:none!important}
+.notice{font-size:12.5px;color:var(--ink3);border:1px dashed var(--putty);padding:10px 12px}
+input.gg{width:100%;font-family:var(--ui);font-size:16px;color:var(--ink);background:var(--chalk);border:none;border-bottom:1.5px solid var(--ink);border-radius:0;padding:10px 8px;caret-color:var(--sarkari)}
+input.gg::placeholder{color:var(--putty)}
+.formrow{display:flex;gap:10px;align-items:flex-end}
+.formrow .minikey{width:auto;flex:none;padding:12px 16px;margin-bottom:1px}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(88px + env(safe-area-inset-bottom));max-width:440px;width:calc(100% - 40px);background:var(--ink);color:var(--chalk);font-size:13.5px;padding:12px 16px;z-index:40;text-align:center;display:none}
+.gate-said{color:var(--putty)}
+.gate-done{color:var(--neem);display:inline-block;transform:rotate(-1.2deg)}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="app"><main id="main"></main>
+<nav id="tabs" class="hidden" aria-label="Tabs">
+  <button id="tab-talk" onclick="go('talk')">Talk</button>
+  <button id="tab-ledger" onclick="go('ledger')">Ledger</button>
+  <button id="tab-people" onclick="go('people')">People</button>
+</nav>
+</div>
+<div class="toast" id="toast" role="status"></div>
+<script>
+/* ============ state ============ */
+let S=null, view='talk', personId=null, cap='idle', result=null, busy=false;
+const $=(s)=>document.querySelector(s);
+function el(h){const t=document.createElement('template');t.innerHTML=h.trim();return t.content.firstChild}
+function esc(s){return String(s??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]))}
+function buzz(p){try{navigator.vibrate&&navigator.vibrate(p)}catch(e){}}
+let toastT=null;
+function note(m){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(toastT);toastT=setTimeout(()=>t.style.display='none',3800)}
+async function api(path,body,form){
+  try{const r=await fetch(path,{method:body||form?'POST':'GET',headers:body?{'content-type':'application/json'}:undefined,body:form?form:(body?JSON.stringify(body):undefined)});
+    if(r.status===401)return null;return await r.json();}catch(e){return {ok:false,error:'offline - check internet'}}
+}
+const DAY=86400000;
+function todayISO(){return new Date().toLocaleDateString('en-CA')}
+function fmtDay(d){if(!d)return 'NO DATE';return new Date(d+'T00:00').toLocaleDateString('en-GB',{weekday:'short',day:'2-digit',month:'short'}).replace(/,/g,'').toUpperCase()}
+function statusOf(c){if(c.status==='done')return 'done';if(c.due&&c.due<todayISO())return 'late';return 'wait'}
+function ageDays(c){return c.due?Math.round((new Date(todayISO())-new Date(c.due))/DAY):0}
+function nameOf(id){const m=S&&S.members.find(m=>m.id===id);return m?m.name:'Someone'}
+function speak(t){try{const u=new SpeechSynthesisUtterance(t);u.lang='en-IN';u.rate=1.03;speechSynthesis.cancel();setTimeout(()=>{try{speechSynthesis.speak(u)}catch(e){}},60)}catch(e){}}
+function ttsUnlock(){if(window.__t)return;window.__t=1;try{const u=new SpeechSynthesisUtterance(' ');u.volume=0;speechSynthesis.speak(u)}catch(e){}}
+
+/* ============ recording ============ */
+let mediaRec=null, chunks=[], recStart=0, recT=null, stream=null;
+function mime(){for(const m of ['audio/mp4','audio/webm;codecs=opus','audio/webm']){if(window.MediaRecorder&&MediaRecorder.isTypeSupported(m))return m}return ''}
+async function startRec(){
+  if(cap==='listening'||busy)return;
+  ttsUnlock();
+  try{
+    stream=await navigator.mediaDevices.getUserMedia({audio:true});
+  }catch(e){note('Mic permission needed - allow it, then hold again.');return}
+  chunks=[];const mt=mime();
+  mediaRec=new MediaRecorder(stream, mt?{mimeType:mt}:undefined);
+  mediaRec.ondataavailable=(e)=>{if(e.data.size)chunks.push(e.data)};
+  mediaRec.onstop=onRecStop;
+  mediaRec.start();
+  cap='listening';recStart=Date.now();render();
+  clearInterval(recT);recT=setInterval(()=>{const s=Math.floor((Date.now()-recStart)/1000);const x=$('#rectime');if(x)x.textContent=String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');if(s>=60)stopRec(true)},400);
+}
+function stopRec(send){
+  clearInterval(recT);
+  if(mediaRec&&mediaRec.state!=='inactive'){mediaRec.__send=send;mediaRec.stop()}
+  else if(!send){cap='idle';render()}
+  if(stream){stream.getTracks().forEach(t=>t.stop())}
+}
+async function onRecStop(){
+  const send=mediaRec&&mediaRec.__send;
+  const mt=(mediaRec&&mediaRec.mimeType)||'audio/mp4';
+  mediaRec=null;
+  if(!send){cap='idle';render();return}
+  const blob=new Blob(chunks,{type:mt});
+  if(blob.size<500){cap='idle';render();note('Too short - hold the key and speak.');return}
+  cap='thinking';render();buzz(20);
+  const fd=new FormData();
+  fd.append('audio',blob, mt.includes('mp4')?'audio.mp4':'audio.webm');
+  const r=await api('/api/voice',null,fd);
+  handleBrain(r);
+}
+async function sendText(t){
+  if(!t||busy)return;cap='thinking';render();
+  const r=await api('/api/voice',{text:t});
+  handleBrain(r);
+}
+function handleBrain(r){
+  if(!r||!r.ok){cap='idle';result=null;render();note((r&&r.error)||'Could not reach the brain - try again.');return}
+  if(r.snap)S=r.snap;
+  result=r;cap='result';render();buzz(30);
+  if(r.say)speak(r.say);
+  if(r.kind!=='entry')refresh();
+}
+async function undoEntry(id){
+  const r=await api('/api/update',{op:'deleteEntry',cId:id});
+  if(r&&r.ok){S=r;result=null;cap='idle';render();note('Undone - entry removed.')}
+}
+
+/* ============ data ============ */
+async function refresh(){const r=await api('/api/state');if(r===null){S=null}else if(r.ok){S=r}render()}
+setInterval(()=>{if(document.visibilityState==='visible'&&cap==='idle')refresh()},8000);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')refresh()});
+document.addEventListener('pointerup',()=>{if(cap==='listening')stopRec(true)});
+document.addEventListener('pointercancel',()=>{if(cap==='listening')stopRec(true)});
+
+function go(v,arg){view=v;personId=arg||personId;if(v!=='talk'){cap='idle';result=null}try{speechSynthesis.cancel()}catch(e){};render()}
+
+/* ============ render ============ */
+function render(){
+  ['talk','ledger','people'].forEach(t=>{const b=$('#tab-'+t);if(b)b.classList.toggle('on',view===t||(view==='person'&&t==='ledger'))});
+  $('#tabs').classList.toggle('hidden',!S);
+  const m=$('#main');m.innerHTML='';
+  if(S===null){renderGate(m);return}
+  if(!S){m.append(el('<div class="folio"><span class="caps">GoalGrid</span><span class="serial">OPENING THE BOOK…</span></div>'));return}
+  if(view==='talk')renderTalk(m);
+  else if(view==='ledger')renderLedger(m);
+  else if(view==='person')renderPerson(m);
+  else if(view==='people')renderPeople(m);
+  window.scrollTo(0,0);
+}
+let gateMode='pick';
+function renderGate(m){
+  m.append(el(`<div class="folio"><span class="caps">GoalGrid</span><span class="serial">${fmtDay(todayISO())}</span></div>`));
+  m.append(el(`<h1 class="disp" style="font-size:34px;margin-top:14px"><span class="gate-said">Said.</span> Written. <span class="gate-done">Done.</span></h1>`));
+  m.append(el(`<p class="sub" style="font-size:15px">Speak in Hindi, Gujarati, or English. Work gets written, allocated, tracked, and nudged.</p>`));
+  if(gateMode==='pick'){
+    m.append(el(`<button class="key lime" onclick="gateMode='create';render()">Start a new team</button>`));
+    m.append(el(`<button class="key" onclick="gateMode='join';render()">Join a team with a code</button>`));
+    return;
+  }
+  const s=el(`<div class="slip aged">
+    <span class="caps" style="color:var(--puttyd)">${gateMode==='create'?'Start a new team':'Join a team'}</span>
+    <div class="leader" style="margin-top:8px"><span class="lbl">Your name</span><span class="dots"></span></div>
+    <input class="gg" id="g-name" placeholder="e.g. JD">
+    ${gateMode==='create'
+      ?'<div class="leader" style="margin-top:8px"><span class="lbl">Team name</span><span class="dots"></span></div><input class="gg" id="g-team" placeholder="e.g. Jazzer">'
+      :'<div class="leader" style="margin-top:8px"><span class="lbl">Team code</span><span class="dots"></span></div><input class="gg mono" id="g-code" placeholder="6-letter code" autocapitalize="characters">'}
+    <button class="minikey inkface" style="margin-top:16px" id="g-go">${gateMode==='create'?'Open the book':'Join the team'}</button>
+    <button class="flatlink" onclick="gateMode='pick';render()">Back</button>
+  </div>`);
+  m.append(s);
+  $('#g-go').addEventListener('click',async()=>{
+    const name=($('#g-name').value||'').trim();if(!name){note('Your name is needed.');return}
+    const r=gateMode==='create'
+      ?await api('/api/session',{action:'create',teamName:($('#g-team').value||'').trim(),name})
+      :await api('/api/session',{action:'join',code:($('#g-code').value||'').trim(),name});
+    if(r&&r.ok){S=r;render();note(gateMode==='create'?`Team ready. Join code: ${r.ws.code}`:`Welcome, ${r.me.name}.`)}
+    else note((r&&r.error)||'Could not sign in.');
+  });
+}
+function rowFor(c,showWho){
+  const st=statusOf(c),cls=st==='late'?'st-late':st==='done'?'st-done':'st-wait';
+  const why=c.blocked?'BLOCKED':st==='late'?`${ageDays(c)}D LATE`:st==='done'?'DONE':(c.due?`BY ${fmtDay(c.due).split(' ')[0]}`:'NO DATE');
+  const who=showWho==='from'?nameOf(c.from_id):nameOf(c.to_id);
+  return el(`<button class="mrow" onclick="go('person','${c.to_id}')">
+    <span class="chit ${st!=='wait'?'f':''} ${cls}"></span><span class="who">${esc(who)}</span>
+    <span class="what">${esc(c.title)}</span><span class="why ${c.blocked?'st-owe':cls}">${why}</span></button>`);
+}
+function renderTalk(m){
+  const me=S.me,open=S.commitments.filter(c=>c.status==='open');
+  const late=open.filter(c=>statusOf(c)==='late');
+  const doneToday=S.commitments.filter(c=>c.status==='done'&&c.done_at&&new Date(c.done_at).toLocaleDateString('en-CA')===todayISO());
+  const forMe=open.filter(c=>c.to_id===me.id),fromMe=open.filter(c=>c.from_id===me.id);
+  m.append(el(`<div class="folio"><span class="caps">Today's page</span><span class="serial">${fmtDay(todayISO())} · TEAM ${esc(S.ws.code)}</span></div>`));
+  m.append(el(`<div><div class="disp" style="font-size:22px;line-height:1.25">${fromMe.length} waiting on others.${late.length?` <span class="st-late">${late.length} late.</span>`:''}</div>
+    <div class="serial" style="margin-top:3px">${doneToday.length} DONE TODAY</div></div>`));
+  if(forMe.length){const d=el('<div><span class="caps" style="font-size:10px;color:var(--sarkari)">For you</span><div class="rows" style="margin-top:6px" id="fm"></div></div>');m.append(d);forMe.slice(0,3).forEach(c=>d.querySelector('#fm').append(rowFor(c,'from')))}
+  if(fromMe.length){const d=el('<div><span class="caps" style="font-size:10px;color:var(--puttyd)">Waiting on them</span><div class="rows" style="margin-top:6px" id="fo"></div></div>');m.append(d);fromMe.slice().sort((a,b)=>((a.due||'9999')<(b.due||'9999')?-1:1)).slice(0,3).forEach(c=>d.querySelector('#fo').append(rowFor(c,'to')))}
+  const box=el('<div id="vbox" style="margin-top:6px"></div>');m.append(box);drawVoice(box);
+}
+function drawVoice(box){
+  if(cap==='listening'){
+    box.append(el(`<div>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+        <span class="caps" style="font-size:10px;color:var(--sindoor);display:inline-flex;align-items:center;gap:6px"><span class="recdot"></span>Listening — speak any language</span>
+        <span class="mono" style="font-size:12px" id="rectime">00:00</span></div>
+      <div class="ncellrow" style="margin:10px 0"><span class="sweepbar"></span></div>
+      <button class="key inkface held" id="talkkey">Release to finish</button>
+      <div style="text-align:center"><button class="flatlink" onclick="stopRec(false)">Cancel</button></div></div>`));
+    bindKey();return;
+  }
+  if(cap==='thinking'){
+    box.append(el(`<div><div class="transcript" style="color:var(--ink3)">Understanding<span class="caret"></span></div>
+      <div class="ncellrow" style="margin:12px 0"><span class="sweepbar"></span></div>
+      <p class="ghosthint">the brain is reading your words…</p></div>`));
+    return;
+  }
+  if(cap==='result'&&result){
+    const r=result;
+    const d=el('<div></div>');
+    d.append(el(`<div class="serial">HEARD</div><div style="font-size:13.5px;font-style:italic;color:var(--ink2)">"${esc(r.heard)}"</div>`));
+    if(r.kind==='entry'){
+      d.append(el(`<div class="verdict" style="margin-top:10px">✓ ${esc(r.serial)} → ${esc(r.toName)}</div>
+        <p style="font-size:14.5px;margin-top:6px">${esc(r.say)}</p>
+        <div class="formrow" style="margin-top:12px">
+          <button class="minikey" style="flex:1" onclick="undoEntry('${r.entryId}')">Undo</button>
+          <button class="minikey inkface" style="flex:1" onclick="cap='idle';result=null;render()">Next</button>
+        </div>`));
+    }else if(r.kind==='answer'){
+      d.append(el(`<div class="verdict" style="margin-top:10px">${esc(r.say)}</div>`));
+      const rows=el('<div class="rows" style="margin-top:10px"></div>');
+      (r.rows||[]).forEach(c=>rows.append(rowFor(c,'to')));
+      d.append(rows);
+      d.append(el(`<button class="key inkface" style="margin-top:12px" onclick="cap='idle';result=null;try{speechSynthesis.cancel()}catch(e){};render()">Done</button>`));
+    }else{
+      d.append(el(`<div class="verdict" style="margin-top:10px">${esc(r.say)}</div>
+        <button class="key lime" style="margin-top:12px" id="talkkey">Hold and answer</button>`));
+    }
+    box.append(d);bindKey();return;
+  }
+  box.append(el(`<div>
+    <div class="needlebox"><div class="ncellrow"><span class="scandot"></span></div><span class="caret"></span></div>
+    <p class="ghosthint" style="margin:10px 0 14px">Hold and speak — Hindi, Gujarati, English. Who, what, by when.</p>
+    <button class="key lime" id="talkkey">Hold to talk</button>
+    <div style="text-align:center"><button class="flatlink" onclick="typeIn()">or type it</button></div>
+    <div id="micnote"></div></div>`));
+  bindKey();
+}
+function bindKey(){
+  const k=$('#talkkey');if(!k)return;
+  k.addEventListener('contextmenu',e=>e.preventDefault());
+  k.addEventListener('pointerdown',e=>{e.preventDefault();try{k.setPointerCapture(e.pointerId)}catch(x){};if(cap!=='listening')startRec()});
+  k.addEventListener('pointerup',e=>{e.preventDefault();if(cap==='listening')stopRec(true)});
+}
+function typeIn(){
+  const box=$('#vbox');box.innerHTML='';
+  box.append(el(`<div><div class="leader"><span class="lbl">Type it</span><span class="dots"></span></div>
+    <input class="gg" id="typed" placeholder="Remind Pratik to send GST documents by Friday">
+    <div class="formrow" style="margin-top:12px">
+      <button class="minikey inkface" style="flex:1" id="typego">Enter it</button>
+      <button class="minikey" onclick="cap='idle';render()">Back</button></div></div>`));
+  const inp=$('#typed');inp.focus();
+  const send=()=>{const v=inp.value.trim();if(v)sendText(v)};
+  inp.addEventListener('keydown',e=>{if(e.key==='Enter')send()});
+  $('#typego').addEventListener('click',send);
+}
+function renderLedger(m){
+  const open=S.commitments.filter(c=>c.status==='open');
+  const late=open.filter(c=>statusOf(c)==='late');
+  const doneToday=S.commitments.filter(c=>c.status==='done'&&c.done_at&&new Date(c.done_at).toLocaleDateString('en-CA')===todayISO());
+  m.append(el(`<div class="folio"><span class="disp" style="font-size:20px">Ledger</span><span class="serial">${esc(S.ws.name.toUpperCase())}</span></div>`));
+  if(!open.length)m.append(el('<div class="notice">The book is clear. Hold to talk and give the first ask.</div>'));
+  const by={};open.forEach(c=>{(by[c.to_id]=by[c.to_id]||[]).push(c)});
+  const rows=el('<div class="rows"></div>');
+  Object.entries(by).sort((a,b)=>{const la=a[1].some(c=>statusOf(c)==='late')?0:1,lb=b[1].some(c=>statusOf(c)==='late')?0:1;return la-lb})
+    .forEach(([pid,list])=>{
+      const nl=list.filter(c=>statusOf(c)==='late').length,nb=list.filter(c=>c.blocked).length;
+      const chits=list.slice(0,4).map(c=>`<span class="chit ${statusOf(c)==='late'?'f st-late':''}"></span>`).join('');
+      rows.append(el(`<button class="mrow" onclick="go('person','${pid}')">
+        <span style="display:inline-flex;gap:3px">${chits}</span>
+        <span class="who">${esc(nameOf(pid))}${pid===S.me.id?' (you)':''}</span>
+        <span class="why">${nl?`<span class="st-late">${nl} LATE</span> · `:''}${nb?`<span class="st-owe">BLOCKED</span> · `:''}${list.length} OPEN</span></button>`));
+    });
+  m.append(rows);
+  m.append(el(`<div class="totals"><span>TOTAL</span><span>${open.length} OPEN (${late.length} LATE) · ${doneToday.length} DONE TODAY</span></div>`));
+}
+function renderPerson(m){
+  const p=S.members.find(x=>x.id===personId);if(!p){go('ledger');return}
+  const isSelf=p.id===S.me.id;
+  const mine=S.commitments.filter(c=>c.to_id===p.id).sort((a,b)=>b.created_at-a.created_at);
+  const openM=mine.filter(c=>c.status==='open'),lateM=openM.filter(c=>statusOf(c)==='late');
+  const kept=mine.filter(c=>c.status==='done').length;
+  m.append(el(`<button class="flatlink" style="align-self:flex-start;padding-left:0" onclick="go('ledger')">← Ledger</button>`));
+  m.append(el(`<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px">
+    <div><div class="bigname">${esc(p.name)}${isSelf?' — you':''}</div>
+    <div class="serial" style="margin-top:4px">${esc((p.role||'').toUpperCase())}${mine.length?` · KEPT ${kept} OF ${mine.length}`:''}</div></div>
+    ${lateM.length?`<span class="stamp st-late">${lateM.length} overdue</span>`:''}</div>`));
+  if(!mine.length)m.append(el('<div class="notice">Nothing on this page yet.</div>'));
+  mine.forEach(c=>{
+    const st=statusOf(c),cls=st==='late'?'st-late':st==='done'?'st-done':'st-wait';
+    const slip=el(`<div class="slip" style="padding:13px 14px">
+      <div style="display:flex;justify-content:space-between;align-items:baseline">
+        <span class="serial">${esc(c.serial)} · FROM ${esc(nameOf(c.from_id)).toUpperCase()}</span>
+        ${st==='done'?'<span class="stamp st-done">Done</span>':`<span class="why ${cls} mono" style="font-size:10px">${st==='late'?ageDays(c)+'D LATE':(c.due?'BY '+fmtDay(c.due):'NO DATE')}</span>`}
+      </div>
+      ${c.blocked?`<div class="notice" style="margin-top:8px;border-color:var(--sarkari);color:var(--sarkari)">BLOCKED${c.blocked_note?' — '+esc(c.blocked_note):''}</div>`:''}
+      <div id="it" style="margin-top:6px"></div>
+      ${c.status!=='done'?`<div class="formrow" style="margin-top:10px">
+        <button class="minikey" style="flex:1" onclick="op({op:'markDone',cId:'${c.id}'},'Stamped done.')">Mark all done</button>
+        ${isSelf?`<button class="minikey inkface" style="flex:1" onclick="op({op:'block',cId:'${c.id}'},'Marked blocked.')">I'm blocked</button>`
+                :`<button class="minikey inkface" style="flex:1" onclick="nudge('${c.id}')">Send nudge</button>`}
+      </div>${c.nudgedAt.length?`<div class="serial" style="margin-top:6px;text-align:center">NUDGED ${c.nudgedAt.length}×</div>`:''}`:''}
+    </div>`);
+    const it=slip.querySelector('#it');it.removeAttribute('id');
+    c.items.forEach(i=>{
+      it.append(el(`<button class="chk" ${c.status==='done'?'disabled':''} onclick="op({op:'toggleItem',cId:'${c.id}',itemId:'${i.id}'})">
+        <span class="box ${i.done?'done':''}">${i.done?'<svg viewBox="0 0 24 24"><path d="M4 12.5 9.5 18 20 6.5"/></svg>':''}</span>
+        <span style="flex:1;${i.done?'text-decoration:line-through;color:var(--ink3)':''}">${esc(i.txt)}</span></button>`));
+    });
+    m.append(slip);
+  });
+}
+async function op(body,okNote){const r=await api('/api/update',body);if(r&&r.ok){S=r;render();if(okNote)note(okNote)}else note((r&&r.error)||'Could not save.')}
+function nudge(cid){
+  const c=S.commitments.find(x=>x.id===cid);if(!c)return;
+  const p=nameOf(c.to_id);
+  const items=c.items.filter(i=>!i.done).map(i=>'- '+i.txt).join('\n');
+  const age=statusOf(c)==='late'?` (${ageDays(c)} days late)`:'';
+  const msg=`Nudge from ${S.me.name}:\n${p}, still pending${age}${c.due?` — due ${fmtDay(c.due)}`:''}:\n${items}\nEntry ${c.serial} on GoalGrid.`;
+  const done=()=>{op({op:'nudge',cId:cid},'Nudge sent.')};
+  if(navigator.share){navigator.share({text:msg}).then(done).catch(()=>{})}
+  else if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(msg).then(()=>{done()}).catch(()=>note('Sharing blocked here.'))}
+  else done();
+}
+function renderPeople(m){
+  m.append(el(`<div class="folio"><span class="disp" style="font-size:20px">People</span><span class="serial">${S.members.length} ON FILE</span></div>`));
+  const rows=el('<div class="rows"></div>');
+  S.members.forEach(p=>{
+    const n=S.commitments.filter(c=>c.to_id===p.id&&c.status==='open').length;
+    rows.append(el(`<button class="mrow" onclick="go('person','${p.id}')">
+      <span class="ava">${esc(p.initials)}</span><span class="who">${esc(p.name)}${p.id===S.me.id?' (you)':''}</span>
+      <span class="what">${esc(p.role||'')}</span><span class="why">${n} OPEN</span></button>`));
+  });
+  m.append(rows);
+  m.append(el(`<div class="slip"><span class="caps" style="color:var(--puttyd)">Add a person</span>
+    <div class="formrow" style="margin-top:10px">
+      <input class="gg" id="np" placeholder="Name"><input class="gg" id="nr" placeholder="Role" style="max-width:40%">
+      <button class="minikey inkface" onclick="const n=$('#np').value.trim();if(n)op({op:'addPerson',name:n,role:$('#nr').value.trim()},n+' added.')">Add</button>
+    </div></div>`));
+  m.append(el(`<div class="slip aged"><span class="caps" style="color:var(--puttyd)">Your team</span>
+    <div class="leader" style="margin-top:6px"><span class="lbl">Team code</span><span class="dots"></span><span class="val mono" style="letter-spacing:2px">${esc(S.ws.code)}</span></div>
+    <p style="font-size:12.5px;color:var(--ink3);margin-top:6px">Anyone with this code joins your book.</p>
+    <button class="minikey inkface" style="margin-top:12px" onclick="shareInvite()">Share the invite</button>
+    <button class="flatlink" style="margin-top:8px" onclick="api('/api/session',{action:'logout'}).then(()=>{S=null;gateMode='pick';render()})">Sign out on this phone</button>
+  </div>`));
+}
+function shareInvite(){
+  const msg=`Join my GoalGrid team "${S.ws.name}":\n1. Open ${location.origin}\n2. Tap "Join a team"\n3. Team code: ${S.ws.code}\nUse your own name so work can be given to you by voice.`;
+  if(navigator.share){navigator.share({text:msg}).catch(()=>{})}
+  else if(navigator.clipboard){navigator.clipboard.writeText(msg).then(()=>note('Invite copied.'))}
+}
+
+/* ============ boot ============ */
+refresh();
+</script>
+</body>
+</html>
