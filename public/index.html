@@ -177,9 +177,20 @@ async function undoTask(id){
 }
 
 /* ============ data ============ */
-async function refresh(){const r=await api('/api/state');if(r===null){S=null}else if(r.ok){S=r}render()}
-setInterval(()=>{if(document.visibilityState==='visible'&&cap==='idle')refresh()},8000);
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')refresh()});
+let lastSnapJson='';
+function typingNow(){const a=document.activeElement;return !!(a&&(a.tagName==='INPUT'||a.tagName==='TEXTAREA'))}
+async function boot(){const r=await api('/api/state');S=(r&&r.ok)?r:null;if(S)lastSnapJson=JSON.stringify([S.connections,S.tasks,S.me]);render()}
+async function refresh(){
+  if(!S)return; // never poll the login screen
+  const r=await api('/api/state');
+  if(r===null){S=null;render();return}
+  if(!r.ok)return;
+  const j=JSON.stringify([r.connections,r.tasks,r.me]);
+  S=r;
+  if(j!==lastSnapJson){lastSnapJson=j;if(!typingNow()&&cap==='idle')render()}
+}
+setInterval(()=>{if(document.visibilityState==='visible'&&cap==='idle'&&!typingNow())refresh()},8000);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&S)refresh()});
 document.addEventListener('pointerup',()=>{if(cap==='listening')stopRec(true)});
 document.addEventListener('pointercancel',()=>{if(cap==='listening')stopRec(true)});
 function go(v,arg){view=v;personId=arg||personId;if(v!=='talk'){cap='idle';result=null}try{speechSynthesis.cancel()}catch(e){};render()}
@@ -208,7 +219,7 @@ function renderGate(m){
     const s=el(`<div class="slip aged">
       <span class="caps" style="color:var(--puttyd)">Login with your number</span>
       <div class="leader" style="margin-top:8px"><span class="lbl">Phone number</span><span class="dots"></span></div>
-      <input class="gg" id="g-phone" type="tel" inputmode="tel" placeholder="98XXXXXXXX" autocomplete="tel" value="${esc(gate.phone)}">
+      <input class="gg" id="g-phone" type="tel" inputmode="tel" placeholder="98XXXXXXXX" autocomplete="tel" value="${esc(gate.phone)}" oninput="gate.phone=this.value">
       <button class="minikey inkface" style="margin-top:16px" id="g-send">Get OTP</button>
     </div>`);
     m.append(s);
@@ -225,9 +236,9 @@ function renderGate(m){
   const s=el(`<div class="slip aged">
     <span class="caps" style="color:var(--puttyd)">OTP for ${esc(gate.phone)}</span>
     <div class="leader" style="margin-top:8px"><span class="lbl">Enter OTP</span><span class="dots"></span></div>
-    <input class="gg otp" id="g-otp" type="tel" inputmode="numeric" maxlength="6" placeholder="••••" autocomplete="one-time-code">
+    <input class="gg otp" id="g-otp" type="tel" inputmode="numeric" maxlength="6" placeholder="••••" autocomplete="one-time-code" value="${esc(gate.otp||'')}" oninput="gate.otp=this.value">
     ${gate.newUser?`<div class="leader" style="margin-top:8px"><span class="lbl">Your name</span><span class="dots"></span></div>
-    <input class="gg" id="g-name" placeholder="e.g. JD" autocomplete="name">`:''}
+    <input class="gg" id="g-name" placeholder="e.g. JD" autocomplete="name" value="${esc(gate.nm||'')}" oninput="gate.nm=this.value">`:''}
     <p style="font-size:12.5px;color:var(--ink3);margin-top:10px">Test build: the OTP is <b class="mono">9898</b> for every number. Real SMS comes in the next version.</p>
     <button class="minikey inkface" style="margin-top:14px" id="g-go">Open my book</button>
     <button class="flatlink" id="g-back">Change number</button>
@@ -408,6 +419,7 @@ function nudge(tid){
   else if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(msg).then(()=>{done()}).catch(()=>note('Sharing blocked here.'))}
   else done();
 }
+let addP={ph:'',nm:''};
 function renderPeople(m){
   const open=S.tasks.filter(t=>t.status==='open');
   m.append(el(`<div class="folio"><span class="disp" style="font-size:20px">People</span><span class="serial">${S.connections.length} CONNECTED</span></div>`));
@@ -424,16 +436,16 @@ function renderPeople(m){
   m.append(rows);
   m.append(el(`<div class="slip"><span class="caps" style="color:var(--puttyd)">Add a person by number</span>
     <div class="leader" style="margin-top:8px"><span class="lbl">Phone number</span><span class="dots"></span></div>
-    <input class="gg" id="np-ph" type="tel" inputmode="tel" placeholder="98XXXXXXXX">
+    <input class="gg" id="np-ph" type="tel" inputmode="tel" placeholder="98XXXXXXXX" value="${esc(addP.ph)}" oninput="addP.ph=this.value">
     <div class="leader" style="margin-top:8px"><span class="lbl">Name</span><span class="dots"></span></div>
-    <input class="gg" id="np-nm" placeholder="e.g. Pratik">
+    <input class="gg" id="np-nm" placeholder="e.g. Pratik" value="${esc(addP.nm)}" oninput="addP.nm=this.value">
     <button class="minikey inkface" style="margin-top:14px" id="np-go">Connect</button>
   </div>`));
   $('#np-go').addEventListener('click',async()=>{
     const ph=$('#np-ph').value.trim(),nm=$('#np-nm').value.trim();
     if(!ph||!nm){note('Number and name are both needed.');return}
     const r=await api('/api/update',{op:'addConnection',phone:ph,name:nm});
-    if(r&&r.ok){S=r;render();note(nm+' connected. Send them the invite!')}
+    if(r&&r.ok){S=r;addP={ph:'',nm:''};lastSnapJson=JSON.stringify([S.connections,S.tasks,S.me]);render();note(nm+' connected. Send them the invite!')}
     else note((r&&r.error)||'Could not add.');
   });
   m.append(el(`<div class="slip aged" style="margin-top:4px"><span class="caps" style="color:var(--puttyd)">You</span>
@@ -450,7 +462,7 @@ function renderPeople(m){
 }
 
 /* ============ boot ============ */
-refresh();
+boot();
 </script>
 </body>
 </html>
