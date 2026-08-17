@@ -2,6 +2,8 @@
 // Login: phone + OTP (test build: master OTP 9898). People = connections added by number.
 // Node + Hono + MongoDB Atlas + OpenAI (ear + brain). English UI, any-language speech.
 import { Hono } from "hono";
+import { bodyLimit } from "hono/body-limit";
+import { secureHeaders } from "hono/secure-headers";
 import { serve } from "@hono/node-server";
 import { serveStatic } from "@hono/node-server/serve-static";
 import { MongoClient, ObjectId } from "mongodb";
@@ -33,6 +35,8 @@ try {
   await T.createIndex({ from: 1, updated_at: -1 });
   await T.createIndex({ to: 1, updated_at: -1 });
   await SESS.createIndex({ token: 1 }, { unique: true });
+  await SESS.createIndex({ expires: 1 }, { expireAfterSeconds: 0 });
+  await CTR.updateOne({ _id: "serial" }, { $setOnInsert: { seq: 0 } }, { upsert: true });
   console.log("Mongo connected (v2 schema)");
 } catch (e) {
   console.error("MONGO INDEX SETUP SKIPPED (db unreachable):", e.message.slice(0, 100));
@@ -57,13 +61,24 @@ const nowMs = () => Date.now();
 const cleanText = (s, max = 300) => (typeof s === "string" ? s.replace(/\s+/g, " ").trim().slice(0, max) : "");
 const cleanName = (s, max = 40) => (typeof s === "string" ? s.replace(/[<>]/g, "").replace(/\s+/g, " ").trim().slice(0, max) : "");
 
+const buckets = new Map();
+function allow(key, limit, winMs) {
+  const now = Date.now();
+  const arr = (buckets.get(key) || []).filter((t) => now - t < winMs);
+  if (arr.length >= limit) { buckets.set(key, arr); return false; }
+  arr.push(now); buckets.set(key, arr); return true;
+}
+
 function normPhone(raw) {
   if (typeof raw !== "string") return null;
   let d = raw.replace(/[^\d+]/g, "");
+  const hadCC = d.startsWith("+") || d.startsWith("00");
   if (d.startsWith("+")) d = d.slice(1);
   if (d.startsWith("00")) d = d.slice(2);
-  if (d.length === 10) d = "91" + d;           // assume India for 10-digit numbers
-  if (d.startsWith("0") && d.length === 11) d = "91" + d.slice(1);
+  if (!hadCC) {
+    if (d.startsWith("0") && d.length === 11) d = d.slice(1);
+    if (d.length === 10) d = "91" + d;         // assume India only when no country code given
+  }
   if (d.length < 11 || d.length > 15) return null;
   return "+" + d;
 }
@@ -75,7 +90,7 @@ async function auth(c) {
   return U.findOne({ _id: s.user });
 }
 const setSession = (c, token) =>
-  c.header("Set-Cookie", `gg_t=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=31536000`);
+  c.header("Set-Cookie", `gg_t=${token}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=31536000`);
 
 async function nextSerial() {
   const r = await CTR.findOneAndUpdate({ _id: "serial" }, { $inc: { seq: 1 } }, { upsert: true, returnDocument: "after" });
@@ -97,7 +112,7 @@ async function snapshot(me) {
     if (String(uid) === String(me._id)) return me.name;
     const conn = conns.find((c) => String(c.peer) === String(uid));
     const u = peerById[String(uid)];
-    return (u && u.registered && u.name) || (conn && conn.label) || (u && u.name) || "Someone";
+    return (conn && conn.label) || (u && u.registered && u.name) || (u && u.name) || "Someone";
   };
   return {
     ok: true,
@@ -122,6 +137,7 @@ async function snapshot(me) {
       nudgedAt: t.nudges || [],
     })),
     serverTime: nowMs(),
+    today: todayIST(),
   };
 }
 
@@ -228,6 +244,10 @@ function computeAnswer(kind, personId, snap) {
 
 /* ---------- app ---------- */
 const app = new Hono();
+app.use("*", secureHeaders());
+const jsonCap = bodyLimit({ maxSize: 64 * 1024, onError: (c) => c.json({ ok: false, error: "too big" }, 413) });
+app.use("/api/*", (c, next) => (c.req.path === "/api/voice" ? next() : jsonCap(c, next)));
+app.use("/api/voice", bodyLimit({ maxSize: 10 * 1024 * 1024, onError: (c) => c.json({ ok: false, error: "recording too long" }, 413) }));
 
 // Login: phone + OTP. Test build: MASTER_OTP opens every number, no SMS is sent.
 app.post("/api/auth", async (c) => {
@@ -241,8 +261,8 @@ app.post("/api/auth", async (c) => {
   const phone = normPhone(b.phone);
   if (!phone) return c.json({ ok: false, error: "enter a valid phone number" }, 400);
   if (b.action === "request") {
-    const u = await U.findOne({ phone });
-    return c.json({ ok: true, sent: true, newUser: !(u && u.registered) });
+    if (!allow("otp:" + phone, 6, 60_000)) return c.json({ ok: false, error: "too fast - wait a minute" }, 429);
+    return c.json({ ok: true, sent: true });
   }
   if (b.action === "verify") {
     if (String(b.otp || "").trim() !== MASTER_OTP) return c.json({ ok: false, error: "wrong OTP" }, 401);
@@ -261,7 +281,7 @@ app.post("/api/auth", async (c) => {
       u.name = name;
     }
     const token = crypto.randomUUID();
-    await SESS.insertOne({ token, user: u._id, created_at: nowMs() });
+    await SESS.insertOne({ token, user: u._id, created_at: nowMs(), expires: new Date(Date.now() + 90 * 24 * 3600 * 1000) });
     setSession(c, token);
     return c.json(await snapshot(u));
   }
@@ -280,6 +300,7 @@ app.post("/api/update", async (c) => {
   const b = await c.req.json().catch(() => ({}));
   const now = nowMs();
   if (b.op === "addConnection") {
+    if (!allow("conn:" + me._id, 5, 60_000)) return c.json({ ok: false, error: "too many adds - wait a minute" }, 429);
     const phone = normPhone(b.phone);
     const label = cleanName(b.name);
     if (!phone) return c.json({ ok: false, error: "enter a valid phone number" }, 400);
@@ -323,6 +344,8 @@ app.post("/api/voice", async (c) => {
   const me = await auth(c);
   if (!me) return c.json({ ok: false, error: "not signed in" }, 401);
   if (!OPENAI_API_KEY) return c.json({ ok: false, error: "brain key not set on server" }, 500);
+  if (!allow("v:" + me._id, 10, 60_000) || !allow("v:all", 60, 60_000))
+    return c.json({ ok: false, error: "too fast - wait a minute" }, 429);
   let heard = "";
   try {
     const snapBefore = await snapshot(me);
@@ -342,13 +365,20 @@ app.post("/api/voice", async (c) => {
 
     const plan = await brain(heard, me, snapBefore);
 
-    if (plan.intent === "assign" && plan.to_id && plan.items?.length) {
-      const items = plan.items.map((x) => cleanText(x, 200)).filter(Boolean).slice(0, 8);
+    const items = (plan.items || []).map((x) => cleanText(x, 200)).filter(Boolean).slice(0, 8);
+    if (plan.intent === "assign" && (!plan.to_id || !items.length)) {
+      const who = cleanName(String(plan.to_key || "")) || "that person";
+      return c.json({ ok: true, heard, kind: "unclear",
+        say: !plan.to_id
+          ? `I heard the work, but ${who} is not in your People yet - add them by phone number first.`
+          : "I heard the name but not the work - say what they should do." });
+    }
+    if (plan.intent === "assign" && plan.to_id && items.length) {
       const serial = await nextSerial();
       const doc = {
         serial, from: me._id, to: new ObjectId(plan.to_id),
         title: cleanText(plan.title, 120) || items[0],
-        raw: cleanText(heard, 500), due: plan.due || null, status: "open",
+        raw: cleanText(heard, 500), due: /^\d{4}-\d{2}-\d{2}$/.test(plan.due || "") ? plan.due : null, status: "open",
         blocked: false, blocked_note: null, created_at: nowMs(), done_at: null, updated_at: nowMs(),
         items: items.map((x) => ({ id: crypto.randomUUID(), txt: x, done: false })), nudges: [],
       };
