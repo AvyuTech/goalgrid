@@ -14,20 +14,41 @@ const MASTER_OTP = process.env.MASTER_OTP || "9898"; // test build: works for ev
 const PORT = Number(process.env.PORT || 8790);
 if (!MONGODB_URI) { console.error("MONGODB_URI missing"); process.exit(1); }
 
-const client = new MongoClient(MONGODB_URI);
-await client.connect();
+const client = new MongoClient(MONGODB_URI, { serverSelectionTimeoutMS: 6000, connectTimeoutMS: 8000 });
+try {
+  await client.connect();
+} catch (e) {
+  console.error("MONGO UNREACHABLE:", e.message);
+  console.error("Fix: MongoDB Atlas -> Network Access -> Allow access from anywhere (0.0.0.0/0)");
+}
 const db = client.db("goalgrid");
 const U = db.collection("users");
 const CN = db.collection("connections");
 const T = db.collection("tasks");
 const SESS = db.collection("sessions");
 const CTR = db.collection("counters");
-await U.createIndex({ phone: 1 }, { unique: true });
-await CN.createIndex({ owner: 1, peer: 1 }, { unique: true });
-await T.createIndex({ from: 1, updated_at: -1 });
-await T.createIndex({ to: 1, updated_at: -1 });
-await SESS.createIndex({ token: 1 }, { unique: true });
-console.log("Mongo connected (v2 schema)");
+try {
+  await U.createIndex({ phone: 1 }, { unique: true });
+  await CN.createIndex({ owner: 1, peer: 1 }, { unique: true });
+  await T.createIndex({ from: 1, updated_at: -1 });
+  await T.createIndex({ to: 1, updated_at: -1 });
+  await SESS.createIndex({ token: 1 }, { unique: true });
+  console.log("Mongo connected (v2 schema)");
+} catch (e) {
+  console.error("MONGO INDEX SETUP SKIPPED (db unreachable):", e.message.slice(0, 100));
+  // Self-heal: keep retrying until Atlas lets us in, then finish setup.
+  const revive = setInterval(async () => {
+    try {
+      await client.connect();
+      await db.command({ ping: 1 });
+      await U.createIndex({ phone: 1 }, { unique: true });
+      await CN.createIndex({ owner: 1, peer: 1 }, { unique: true });
+      await SESS.createIndex({ token: 1 }, { unique: true });
+      console.log("MONGO RECOVERED - GoalGrid fully live");
+      clearInterval(revive);
+    } catch (_) { /* still blocked; retry */ }
+  }, 20000);
+}
 
 /* ---------- helpers ---------- */
 const IST = "Asia/Kolkata";
@@ -358,4 +379,15 @@ app.post("/api/voice", async (c) => {
 app.use("/*", serveStatic({ root: "./public" }));
 app.get("/", (c) => c.html(fs.readFileSync("./public/index.html", "utf8")));
 
+app.onError((err, c) => {
+  console.error("unhandled:", err.message);
+  const dbDown = /Server selection|tlsv1|topology|ECONNREFUSED|ETIMEDOUT/i.test(err.message || "");
+  return c.json({ ok: false, error: dbDown
+    ? "Database is unreachable. Owner: open MongoDB Atlas -> Network Access -> Allow access from anywhere."
+    : "Something went wrong - try again." }, 503);
+});
+app.get("/api/health", async (c) => {
+  try { await db.command({ ping: 1 }); return c.json({ ok: true, db: "up" }); }
+  catch (e) { return c.json({ ok: false, db: "down", why: e.message.slice(0, 120) }, 503); }
+});
 serve({ fetch: app.fetch, port: PORT, hostname: "0.0.0.0" }, () => console.log(`GoalGrid v2 on :${PORT}`));
